@@ -1,46 +1,75 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { FlatList, Pressable, SafeAreaView, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  SafeAreaView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { ThemedText } from '../../components/themed-text';
 import { ThemedView } from '../../components/themed-view';
 import { usePark } from '../../contexts/ParkContext';
-
-// Mock park data - later we'll fetch this from an API
-const MOCK_PARKS = [
-  { id: 'yosemite', name: 'Yosemite National Park', location: 'California' },
-  { id: 'yellowstone', name: 'Yellowstone National Park', location: 'Wyoming' },
-  { id: 'grand-canyon', name: 'Grand Canyon National Park', location: 'Arizona' },
-  { id: 'zion', name: 'Zion National Park', location: 'Utah' },
-  { id: 'glacier', name: 'Glacier National Park', location: 'Montana' },
-  { id: 'smoky-mountains', name: 'Great Smoky Mountains', location: 'Tennessee/North Carolina' },
-];
-
+import { BORDER_RADIUS, COLORS, SPACING } from '../../constants/theme';
+import { parkService } from '../../services/parkService';
+import { Park } from '../../types/park';
 
 export default function HomeScreen() {
   const [searchQuery, setSearchQuery] = useState('');
+  const [filteredParks, setFilteredParks] = useState<Park[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [showResults, setShowResults] = useState(false);
+  const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { setSelectedPark } = usePark();
 
-  const filteredParks = searchQuery.length > 0
-    ? MOCK_PARKS.filter(park =>
-        park.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        park.location.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-    : [];
+  useEffect(() => {
+    if (searchTimeout.current) clearTimeout(searchTimeout.current);
 
-  const handleParkSelect = (parkId: string) => {
-    const park = MOCK_PARKS.find(p => p.id === parkId);
-    if (park) {
-      // Save to context so other tabs can access it
-      setSelectedPark(park);
+    if (!searchQuery) {
+      setFilteredParks([]);
+      setIsSearching(false);
+      setSearchError(null);
+      setShowResults(false);
+      return;
     }
 
-    router.push({ pathname: '/park/[id]', params: { id: parkId } });
+    setIsSearching(true);
+    setSearchError(null);
+    setShowResults(true);
+
+    searchTimeout.current = setTimeout(() => {
+      parkService
+        .searchParks(searchQuery)
+        .then((results) => {
+          setFilteredParks(results);
+          setSearchError(null);
+        })
+        .catch((err: unknown) => {
+          const message = err instanceof Error ? err.message : 'Search failed';
+          console.error('[Search]', message);
+          setFilteredParks([]);
+          setSearchError(message);
+        })
+        .finally(() => setIsSearching(false));
+    }, 400);
+
+    return () => {
+      if (searchTimeout.current) clearTimeout(searchTimeout.current);
+    };
+  }, [searchQuery]);
+
+  const handleParkSelect = (park: Park) => {
+    setSelectedPark(park);
+    router.push({ pathname: '/park/[id]', params: { id: park.id } });
     setSearchQuery('');
     setShowResults(false);
+    setFilteredParks([]);
   };
 
-return (
+  return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         {/* Greeting */}
@@ -57,15 +86,19 @@ return (
             placeholder="Search parks, trails, campgrounds..."
             placeholderTextColor="#999"
             value={searchQuery}
-            onChangeText={(text) => {
-              setSearchQuery(text);
-              setShowResults(text.length > 0);
-            }}
+            onChangeText={setSearchQuery}
           />
         </View>
 
+        {/* Loading spinner */}
+        {showResults && isSearching && (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator color={COLORS.text.secondary} />
+          </View>
+        )}
+
         {/* Search Results */}
-        {showResults && filteredParks.length > 0 && (
+        {showResults && !isSearching && filteredParks.length > 0 && (
           <View style={styles.resultsContainer}>
             <FlatList
               data={filteredParks}
@@ -73,7 +106,7 @@ return (
               renderItem={({ item }) => (
                 <Pressable
                   style={styles.resultItem}
-                  onPress={() => handleParkSelect(item.id)}
+                  onPress={() => handleParkSelect(item)}
                 >
                   <ThemedText style={styles.resultName}>{item.name}</ThemedText>
                   <ThemedText style={styles.resultLocation}>📍 {item.location}</ThemedText>
@@ -83,75 +116,97 @@ return (
           </View>
         )}
 
+        {/* Error message */}
+        {showResults && !isSearching && searchError && (
+          <View style={styles.noResultsContainer}>
+            <ThemedText style={styles.errorText}>Search error — check console</ThemedText>
+            <ThemedText style={styles.errorDetail}>{searchError}</ThemedText>
+          </View>
+        )}
+
         {/* No results message */}
-        {showResults && filteredParks.length === 0 && (
+        {showResults && !isSearching && !searchError && filteredParks.length === 0 && (
           <View style={styles.noResultsContainer}>
             <ThemedText style={styles.noResultsText}>No parks found</ThemedText>
           </View>
         )}
-
       </SafeAreaView>
     </ThemedView>
   );
 }
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#302319ff',
+    backgroundColor: COLORS.background.dark,
   },
   safeArea: {
     flex: 1,
   },
   greetingContainer: {
     paddingTop: 350,
-    paddingHorizontal: 24,
-    marginBottom: 24,
+    paddingHorizontal: SPACING.xl,
+    marginBottom: SPACING.xl,
   },
   greeting: {
     fontSize: 32,
     textAlign: 'center',
-    color: '#6B7C3D'
+    color: COLORS.text.primary,
   },
   searchContainer: {
-    paddingHorizontal: 24,
+    paddingHorizontal: SPACING.xl,
     marginBottom: 32,
   },
   searchInput: {
     height: 56,
     borderWidth: 1,
-    borderColor: '#61432dff',
-    borderRadius: 28,
-    paddingHorizontal: 20,
+    borderColor: COLORS.border,
+    borderRadius: BORDER_RADIUS.large,
+    paddingHorizontal: SPACING.lg,
     fontSize: 16,
-    backgroundColor: '#61432dff',
-    color: '#ddddddff',
+    backgroundColor: COLORS.background.lighter,
+    color: COLORS.text.light,
+  },
+  loadingContainer: {
+    padding: SPACING.lg,
+    alignItems: 'center',
   },
   resultsContainer: {
     flex: 1,
-    paddingHorizontal: 24,
+    paddingHorizontal: SPACING.xl,
   },
   resultItem: {
-    backgroundColor: '#61432dff',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 12,
+    backgroundColor: COLORS.background.lighter,
+    padding: SPACING.md,
+    borderRadius: BORDER_RADIUS.medium,
+    marginBottom: SPACING.sm,
   },
   resultName: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#6B7C3D',
+    color: COLORS.text.primary,
     marginBottom: 4,
   },
   resultLocation: {
     fontSize: 14,
-    color: '#9AAF5F',
+    color: COLORS.text.secondary,
   },
   noResultsContainer: {
-    padding: 24,
+    padding: SPACING.xl,
     alignItems: 'center',
   },
   noResultsText: {
     fontSize: 16,
-    color: '#9AAF5F',
+    color: COLORS.text.secondary,
+  },
+  errorText: {
+    fontSize: 16,
+    color: '#e57373',
+    marginBottom: 4,
+  },
+  errorDetail: {
+    fontSize: 12,
+    color: COLORS.text.secondary,
+    textAlign: 'center',
   },
 });

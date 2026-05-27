@@ -1,28 +1,71 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { ThemedText } from '../../components/themed-text';
 import { ThemedView } from '../../components/themed-view';
+import { BORDER_RADIUS, COLORS, SPACING } from '../../constants/theme';
+import { parkService } from '../../services/parkService';
+import { Park } from '../../types/park';
 
 export default function ParkDetailScreen() {
   const { id } = useLocalSearchParams();
+  const parkId = Array.isArray(id) ? id[0] : id;
 
-  // TODO: Later we'll fetch real park data using the id
-  // For now, using placeholder data
-  const parkData = {
-    name: "Yosemite National Park",
-    location: "California",
-    description: "Yosemite National Park is in California's Sierra Nevada mountains. It's famed for its giant, ancient sequoia trees, and for Tunnel View, the iconic vista of towering Bridalveil Fall and the granite cliffs of El Capitan and Half Dome.",
-    coordinates: { lat: 37.8651, lon: -119.5383 },
-  };
+  const [parkData, setParkData] = useState<Park | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    if (!parkId) {
+      setError(true);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(false);
+    parkService
+      .getParkById(parkId)
+      .then((park) => {
+        if (park) {
+          setParkData(park);
+        } else {
+          setError(true);
+        }
+      })
+      .catch(() => setError(true))
+      .finally(() => setLoading(false));
+  }, [parkId]);
+
+  if (loading) {
+    return (
+      <>
+        <Stack.Screen options={{ title: 'Loading...' }} />
+        <ThemedView style={[styles.container, styles.centered]}>
+          <ActivityIndicator size="large" color={COLORS.text.secondary} />
+        </ThemedView>
+      </>
+    );
+  }
+
+  if (error || !parkData) {
+    return (
+      <>
+        <Stack.Screen options={{ title: 'Park not found' }} />
+        <ThemedView style={[styles.container, styles.centered]}>
+          <ThemedText style={styles.errorText}>Park not found.</ThemedText>
+        </ThemedView>
+      </>
+    );
+  }
 
   return (
     <>
-      <Stack.Screen 
-        options={{ 
+      <Stack.Screen
+        options={{
           title: parkData.name,
-          headerStyle: { backgroundColor: '#302319ff' },
-          headerTintColor: '#6B7C3D',
-        }} 
+          headerStyle: { backgroundColor: COLORS.background.dark },
+          headerTintColor: COLORS.text.primary,
+        }}
       />
       <ThemedView style={styles.container}>
         <ScrollView style={styles.scrollView}>
@@ -36,9 +79,7 @@ export default function ParkDetailScreen() {
               <ThemedText type="title" style={styles.parkName}>
                 {parkData.name}
               </ThemedText>
-              <ThemedText style={styles.location}>
-                📍 {parkData.location}
-              </ThemedText>
+              <ThemedText style={styles.location}>📍 {parkData.location}</ThemedText>
             </View>
           </View>
 
@@ -62,16 +103,33 @@ export default function ParkDetailScreen() {
           </View>
 
           {/* Description */}
-          <View style={styles.section}>
-            <ThemedText type="subtitle" style={styles.sectionTitle}>
-              About
-            </ThemedText>
-            <ThemedText style={styles.description}>
-              {parkData.description}
-            </ThemedText>
-          </View>
+          {parkData.description && (
+            <View style={styles.section}>
+              <ThemedText type="subtitle" style={styles.sectionTitle}>
+                About
+              </ThemedText>
+              <ThemedText style={styles.description}>{parkData.description}</ThemedText>
+            </View>
+          )}
 
-          {/* Current Conditions Section */}
+          {/* Operating Hours */}
+          {parkData.operatingHours && parkData.operatingHours.length > 0 && (
+            <View style={styles.section}>
+              <ThemedText type="subtitle" style={styles.sectionTitle}>
+                Hours
+              </ThemedText>
+              {parkData.operatingHours.map((oh) => (
+                <View key={oh.name} style={styles.conditionCard}>
+                  <ThemedText style={styles.conditionLabel}>{oh.name}</ThemedText>
+                  <ThemedText style={styles.conditionValue} numberOfLines={2}>
+                    {oh.description}
+                  </ThemedText>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {/* Current Conditions */}
           <View style={styles.section}>
             <ThemedText type="subtitle" style={styles.sectionTitle}>
               Current Conditions
@@ -90,19 +148,31 @@ export default function ParkDetailScreen() {
             </View>
           </View>
 
-          {/* Amenities Section */}
-          <View style={styles.section}>
-            <ThemedText type="subtitle" style={styles.sectionTitle}>
-              Amenities
-            </ThemedText>
-            <View style={styles.amenitiesList}>
-              <ThemedText style={styles.amenityItem}>🏕️ Camping Available</ThemedText>
-              <ThemedText style={styles.amenityItem}>🥾 Hiking Trails</ThemedText>
-              <ThemedText style={styles.amenityItem}>🚻 Visitor Center</ThemedText>
-              <ThemedText style={styles.amenityItem}>📶 Limited Cell Service</ThemedText>
+          {/* Amenities */}
+          {parkData.amenities && parkData.amenities.length > 0 && (
+            <View style={styles.section}>
+              <ThemedText type="subtitle" style={styles.sectionTitle}>
+                Amenities
+              </ThemedText>
+              <View style={styles.amenitiesList}>
+                {parkData.amenities.map((amenity) => (
+                  <ThemedText key={amenity} style={styles.amenityItem}>
+                    • {amenity}
+                  </ThemedText>
+                ))}
+              </View>
             </View>
-          </View>
+          )}
 
+          {/* Directions */}
+          {parkData.directionsUrl && (
+            <View style={styles.section}>
+              <ThemedText type="subtitle" style={styles.sectionTitle}>
+                Directions
+              </ThemedText>
+              <ThemedText style={styles.description}>{parkData.directionsUrl}</ThemedText>
+            </View>
+          )}
         </ScrollView>
       </ThemedView>
     </>
@@ -112,17 +182,25 @@ export default function ParkDetailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#302319ff',
+    backgroundColor: COLORS.background.dark,
+  },
+  centered: {
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   scrollView: {
     flex: 1,
   },
+  errorText: {
+    fontSize: 16,
+    color: COLORS.text.light,
+  },
   heroSection: {
-    marginBottom: 20,
+    marginBottom: SPACING.lg,
   },
   placeholderImage: {
     height: 250,
-    backgroundColor: '#61432dff',
+    backgroundColor: COLORS.background.lighter,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -130,32 +208,32 @@ const styles = StyleSheet.create({
     fontSize: 48,
   },
   placeholderSubtext: {
-    color: '#6B7C3D',
+    color: COLORS.text.primary,
     marginTop: 8,
   },
   headerInfo: {
-    padding: 20,
+    padding: SPACING.lg,
   },
   parkName: {
     fontSize: 28,
     marginBottom: 8,
-    color: '#6B7C3D',
+    color: COLORS.text.primary,
   },
   location: {
     fontSize: 16,
-    color: '#9AAF5F',
+    color: COLORS.text.secondary,
   },
   statsSection: {
     flexDirection: 'row',
-    paddingHorizontal: 20,
-    marginBottom: 20,
+    paddingHorizontal: SPACING.lg,
+    marginBottom: SPACING.lg,
     gap: 10,
   },
   statCard: {
     flex: 1,
-    backgroundColor: '#61432dff',
+    backgroundColor: COLORS.background.lighter,
     padding: 15,
-    borderRadius: 12,
+    borderRadius: BORDER_RADIUS.medium,
     alignItems: 'center',
   },
   statIcon: {
@@ -164,52 +242,56 @@ const styles = StyleSheet.create({
   },
   statLabel: {
     fontSize: 12,
-    color: '#9AAF5F',
+    color: COLORS.text.secondary,
     marginBottom: 5,
   },
   statValue: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#6B7C3D',
+    color: COLORS.text.primary,
   },
   section: {
-    padding: 20,
+    padding: SPACING.lg,
     borderTopWidth: 1,
-    borderTopColor: '#61432dff',
+    borderTopColor: COLORS.border,
   },
   sectionTitle: {
     fontSize: 20,
     marginBottom: 15,
-    color: '#6B7C3D',
+    color: COLORS.text.primary,
   },
   description: {
     fontSize: 15,
     lineHeight: 22,
-    color: '#ddddddff',
+    color: COLORS.text.light,
   },
   conditionCard: {
-    backgroundColor: '#61432dff',
+    backgroundColor: COLORS.background.lighter,
     padding: 15,
-    borderRadius: 8,
+    borderRadius: BORDER_RADIUS.small,
     marginBottom: 10,
     flexDirection: 'row',
     justifyContent: 'space-between',
+    gap: 12,
   },
   conditionLabel: {
     fontSize: 15,
-    color: '#9AAF5F',
+    color: COLORS.text.secondary,
+    flexShrink: 0,
   },
   conditionValue: {
     fontSize: 15,
     fontWeight: 'bold',
-    color: '#6B7C3D',
+    color: COLORS.text.primary,
+    textAlign: 'right',
+    flex: 1,
   },
   amenitiesList: {
     gap: 12,
   },
   amenityItem: {
     fontSize: 15,
-    color: '#ddddddff',
+    color: COLORS.text.light,
     lineHeight: 24,
   },
 });

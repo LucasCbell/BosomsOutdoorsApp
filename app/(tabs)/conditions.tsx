@@ -2,6 +2,7 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { ThemedText } from '../../components/themed-text';
 import { ThemedView } from '../../components/themed-view';
 import { usePark } from '../../contexts/ParkContext';
+import { COLORS } from '../../constants/theme';
 
 export default function ConditionsScreen() {
   const { selectedPark } = usePark();
@@ -76,6 +77,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: COLORS.border,
   },
 });

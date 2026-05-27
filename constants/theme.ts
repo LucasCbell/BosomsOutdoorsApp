@@ -5,26 +5,55 @@
 
 import { Platform } from 'react-native';
 
-const tintColorLight = '#0a7ea4';
-const tintColorDark = '#fff';
-
+// Structured Colors object required by useThemeColor / ThemedView / ThemedText
 export const Colors = {
   light: {
-    text: '#11181C',
-    background: '#fff',
-    tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
-    tabIconSelected: tintColorLight,
+    text: '#302319ff',
+    background: '#f5f0eb',
+    tint: '#6B7C3D',
+    icon: '#61432dff',
+    tabIconDefault: '#61432dff',
+    tabIconSelected: '#6B7C3D',
   },
   dark: {
-    text: '#ECEDEE',
-    background: '#151718',
-    tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
-    tabIconSelected: tintColorDark,
+    text: '#ddddddff',
+    background: '#302319ff',
+    tint: '#9AAF5F',
+    icon: '#9AAF5F',
+    tabIconDefault: '#9AAF5F',
+    tabIconSelected: '#6B7C3D',
   },
+};
+
+export const COLORS = {
+  // Background colors
+  background: {
+    dark: '#302319ff',
+    lighter: '#61432dff',
+  },
+  // Text colors
+  text: {
+    primary: '#6B7C3D',
+    secondary: '#9AAF5F',
+    light: '#ddddddff',
+  },
+  // UI elements
+  border: '#61432dff',
+  tabBar: '#f8f8f8',
+};
+
+export const SPACING = {
+  xs: 8,
+  sm: 12,
+  md: 16,
+  lg: 20,
+  xl: 24,
+};
+
+export const BORDER_RADIUS = {
+  small: 8,
+  medium: 12,
+  large: 28,
 };
 
 export const Fonts = Platform.select({
